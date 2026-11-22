@@ -233,9 +233,6 @@ jobs:
     needs: verify
     if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -250,7 +247,37 @@ jobs:
             file: ./nginx/Dockerfile
             image: ghcr.io/${{ github.repository_owner }}/online-nginx
             target: ""
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+      packages: write
     steps:
+      - name: Release proof (quicc/gate)
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e; set -uo pipefail
+          repo=$GITHUB_REPOSITORY
+          tree_of() { gh api "repos/$repo/git/commits/$1" --jq .tree.sha 2>/dev/null; }
+          gate_of() { gh api "repos/$repo/commits/$1/status" --jq '[.statuses[] | select(.context == "quicc/gate")][0].state // ""' 2>/dev/null; }
+          tree=$(tree_of "$GITHUB_SHA")
+          [ -n "$tree" ] || { echo "::error title=Release refused::cannot read the tree of $GITHUB_SHA"; exit 1; }
+          if [ "$(gate_of "$GITHUB_SHA")" = success ]; then
+            echo "release proof: quicc/gate is green on ${GITHUB_SHA::7}"; exit 0
+          fi
+          for sha in $(gh api "repos/$repo/commits?sha=staging&per_page=30" --jq '.[].sha' 2>/dev/null); do
+            [ "$(tree_of "$sha")" = "$tree" ] && [ "$(gate_of "$sha")" = success ] &&
+              { echo "release proof: quicc/gate is green on ${sha::7}, the same tree"; exit 0; }
+          done
+          for sha in $(gh run list -R "$repo" -w "$GITHUB_WORKFLOW" -e push -s success -L 40 \
+              --json headSha,headBranch --jq '.[] | select(.headBranch | startswith("v") | not) | .headSha' 2>/dev/null); do
+            [ "$(tree_of "$sha")" = "$tree" ] &&
+              { echo "release proof: a green branch run of ${sha::7}, the same tree"; exit 0; }
+          done
+          echo "::error title=Release refused::no quicc/gate success and no green branch run for ${GITHUB_SHA::7}: run the gate (scripts/gate-attest.sh) before tagging"
+          exit 1
       - name: Checkout
         uses: actions/checkout@v4
 
