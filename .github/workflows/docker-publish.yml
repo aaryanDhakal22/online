@@ -75,7 +75,7 @@ jobs:
       - name: ElasticMQ
         run: |
           docker run -d --name elasticmq -p 9324:9324 \
-            -v "$PWD/docker/elasticmq.conf:/opt/elasticmq.conf:ro" softwaremill/elasticmq-native:latest
+            -v "$PWD/docker/elasticmq.conf:/opt/elasticmq.conf:ro" softwaremill/elasticmq-native:1.7.1
 
       - name: go vet
         working-directory: ./backend
