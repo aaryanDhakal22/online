@@ -1,9 +1,8 @@
 services:
   api:
-    # Tag is pinnable via ONLINE_API_TAG in /opt/ingest/.env (managed by the
-    # GHA deploy step). `prod-latest` is the safe default — it tracks the
-    # newest semver tag that CI pushed.
-    image: ghcr.io/aaryandhakal22/online-api:${ONLINE_API_TAG:-prod-latest}
+    # The tag is required: ONLINE_API_TAG / ONLINE_NGINX_TAG in /opt/ingest/.env (no default: CI never writes
+    # `prod-latest`, so a missing variable would silently start the v1 image; 3C-17, 2026-11-22).
+    image: ghcr.io/aaryandhakal22/online-api:${ONLINE_API_TAG:?ONLINE_API_TAG not set in .env}
     container_name: quicc_online_backend
     restart: always
     environment:
@@ -33,7 +32,7 @@ services:
       - /opt/ingest/data:/data
 
   proxy:
-    image: ghcr.io/aaryandhakal22/online-nginx:${ONLINE_NGINX_TAG:-prod-latest}
+    image: ghcr.io/aaryandhakal22/online-nginx:${ONLINE_NGINX_TAG:?ONLINE_NGINX_TAG not set in .env}
     container_name: quicc_online_proxy
     restart: unless-stopped
     depends_on:
@@ -48,7 +47,7 @@ services:
       - "443:443"
 
   certbot_init:
-    image: certbot/dns-cloudflare:latest
+    image: certbot/dns-cloudflare:v5.10.0
     container_name: quicc_certbot_init
     environment:
       CLOUDFLARE_API_TOKEN:
@@ -62,7 +61,7 @@ services:
     command: ["init"]
 
   certbot_renew:
-    image: certbot/dns-cloudflare:latest
+    image: certbot/dns-cloudflare:v5.10.0
     container_name: quicc_certbot_renew
     restart: unless-stopped
     depends_on:
