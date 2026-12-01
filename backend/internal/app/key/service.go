@@ -2,8 +2,8 @@
 // that, if lost, stops every online order — so rotation is two-step and the
 // last active key can never be removed:
 //
-//  1. Add: GET /generate stages a Primed key (the sender copies the
-//     plaintext); admin GET /set promotes it to Active. Break-glass: admin
+//  1. Add: admin GET /generate stages a Primed key (the operator copies
+//     the plaintext to the vendor); admin GET /set promotes it to Active. Break-glass: admin
 //     POST /setKey {"key": "..."} stores a known plaintext as Active
 //     directly. Neither deactivates anything — the old key keeps working.
 //  2. Retire: once the vendor has used the new key, admin

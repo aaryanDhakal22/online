@@ -67,11 +67,14 @@ func routeTable(cms *CMS, h *handler.Handler) []routeDef {
 		def("GET", "/api/v1/healthz", "none", "Liveness (versioned)", ok),
 		def("GET", "/api/v1/version", "none", "Build identifiers (version + commit)", version),
 		def("GET", "/api/v1/verify", "vendor", "Report whether the supplied bearer matches an active key", h.Verify),
-		// Two-step rotation. Add: anyone /generate (stages a Primed key), admin
-		// /set promotes it next to the current key (break-glass: admin /setKey
-		// adds a known plaintext). Retire: admin retires the old key once the
-		// vendor has used the new one. The only active key can never be retired.
-		def("GET", "/api/v1/generate", "none", "Mint a new Primed key (plaintext returned once)", h.Generate),
+		// Two-step rotation, every step admin-only. Add: admin /generate stages
+		// a Primed key, admin /set promotes it next to the current key
+		// (break-glass: admin /setKey adds a known plaintext). Retire: admin
+		// retires the old key once the vendor has used the new one. The only
+		// active key can never be retired. /generate was open until ISS-092: an
+		// anonymous call displaced the pending key, so /set promoted the
+		// caller's key.
+		def("GET", "/api/v1/generate", "admin", "Mint a new Primed key (plaintext returned once)", h.Generate, cms.AdminMiddleware),
 		def("GET", "/api/v1/set", "admin", "Add the Primed key as Active (prior keys stay active)", h.Set, cms.AdminMiddleware),
 		def("POST", "/api/v1/setKey", "admin", "Add a plaintext key as Active directly (prior keys stay active)", h.SetKey, cms.AdminMiddleware),
 		def("GET", "/api/v1/getKey", "admin", "Return the newest active key plaintext", h.GetKey, cms.AdminMiddleware),

@@ -33,8 +33,14 @@ def test_healthz(client):
 # ---------------------------------------------------------------------------
 
 
-def test_generate_returns_id_and_key(client):
-    resp = client.get("/generate")
+def test_generate_requires_admin(client):
+    # ISS-092: an anonymous /generate displaced the pending key that /set promotes.
+    assert client.get("/generate").status_code == 401
+    assert client.get("/generate", headers={"X-Admin-Passcode": "nope"}).status_code == 401
+
+
+def test_generate_returns_id_and_key(client, admin_passcode):
+    resp = client.get("/generate", headers={"X-Admin-Passcode": admin_passcode})
     assert resp.status_code == 200
     body = resp.json()
     assert body.get("id"), f"missing id in {body}"
@@ -48,7 +54,7 @@ def _verifies(client, key):
 
 
 def test_generate_then_set_adds_active(client, admin_passcode, restore_active_key):
-    g = client.get("/generate")
+    g = client.get("/generate", headers={"X-Admin-Passcode": admin_passcode})
     assert g.status_code == 200
     new_key = g.json()["key"]
 
